@@ -44,7 +44,7 @@ SYSTEM_PROMPT = (
 MODELS_TO_TRY = (
     "gemini-2.5-flash",
     "gemini-2.0-flash",
-    "gemini-1.5-flash",
+    "gemini-2.5-flash-lite",
 )
 
 
@@ -169,7 +169,7 @@ def ask_gemini(question: str) -> str:
     if client is None:
         return "AI кілті (GEMINI_API_KEY) бапталмаған. Render баптауларын тексеріңіз."
 
-    last_error = None
+    errors: list[str] = []
     for model_name in MODELS_TO_TRY:
         try:
             response = client.models.generate_content(
@@ -184,11 +184,12 @@ def ask_gemini(question: str) -> str:
             if text:
                 return text
         except Exception as exc:
-            last_error = exc
             logger.warning("Модель %s қате қайтарды: %s", model_name, exc)
+            errors.append(f"{model_name}: {exc}")
 
-    logger.exception("Gemini API барлық модельде қате қайтарды: %s", last_error)
-    return f"Gemini қатесі: {last_error}"
+    joined_errors = " | ".join(errors) if errors else "Белгісіз қате"
+    logger.exception("Gemini API барлық модельде қате қайтарды: %s", joined_errors)
+    return f"Gemini қатесі: {joined_errors}"
 
 
 def ask_bot(db: sqlite3.Connection, applicant_name: str, user_query: str) -> dict:
