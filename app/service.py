@@ -192,20 +192,28 @@ def ask_gemini(question: str) -> str:
 
 
 def ask_bot(db: sqlite3.Connection, applicant_name: str, user_query: str) -> dict:
-    """Үміткер сұрағына тікелей ИИ арқылы жауап береді, бірақ журналға сақтамайды."""
+    """Үміткер сұрағына тікелей ИИ арқылы жауап береді және журналға сақтайды."""
     applicant_name = (applicant_name or "").strip() or "Үміткер"
     user_query = (user_query or "").strip()
     if not user_query:
         raise ChatbotError("Сұрақ мәтінін жазыңыз.")
 
     bot_response = ask_gemini(user_query)
+    matched_id = None
+
     created_at = datetime.now().strftime("%Y-%m-%d %H:%M")
+    db.execute(
+        """INSERT INTO chat_logs (applicant_name, user_query, bot_response, matched_faq_id, created_at)
+           VALUES (?, ?, ?, ?, ?)""",
+        (applicant_name, user_query, bot_response, matched_id, created_at),
+    )
+    db.commit()
 
     return {
         "applicant_name": applicant_name,
         "user_query": user_query,
         "bot_response": bot_response,
-        "matched_faq_id": None,
+        "matched_faq_id": matched_id,
         "created_at": created_at,
     }
 
