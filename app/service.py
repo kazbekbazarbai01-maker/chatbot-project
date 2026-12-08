@@ -1,7 +1,13 @@
 import json
+import logging
+import os
 import sqlite3
 from datetime import datetime
+from google import genai
+from google.genai import types
 from werkzeug.security import generate_password_hash, check_password_hash
+
+logger = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS faq (
@@ -29,6 +35,12 @@ CREATE TABLE IF NOT EXISTS admins (
 );
 """
 
+SYSTEM_PROMPT = (
+    "Сен 11-сынып түлектері мен ЖОО-ға түсуші үміткерлерге көмектесетін ақылды ИИ көмекшісің. "
+    "ҰБТ (ЕНТ), мемлекеттік грант, мамандық таңдау, құжат тапсыру, жатақхана, стипендия және "
+    "ЖОО-ға оқуға түсу туралы барлық сұрақтарға қазақ тілінде нақты, түсінікті, сыпайы және құрылымды жауап бер."
+)
+
 
 class ChatbotError(Exception):
     """Бизнес-логика немесе енгізілген деректер қателігі."""
@@ -44,7 +56,7 @@ def connect(path: str = ":memory:") -> sqlite3.Connection:
 
 
 def init_default_data(db: sqlite3.Connection) -> None:
-    """Әкімші аккаунтын және 11-сынып түлектеріне арналған бастапқы сұрақтарды қосады."""
+    """Әкімші аккаунтын және бастапқы FAQ сұрақтарын (FAQ беті үшін) қосады."""
     admin_row = db.execute("SELECT 1 FROM admins WHERE username = ?", ("admin",)).fetchone()
     if not admin_row:
         pw_hash = generate_password_hash("admin123")
@@ -61,49 +73,19 @@ def init_default_data(db: sqlite3.Connection) -> None:
                 "ҰБТ / ЕНТ",
                 "11-сыныптан кейін ҰБТ-ны қашан және қанша рет тапсыруға болады?",
                 "Негізгі ҰБТ мамыр–шілде айларында өтеді және түлектерге 2 мүмкіндік беріледі (ең жоғары балл есептеледі). Сонымен қатар қаңтар, наурыз, тамыз айларында ақылы ҰБТ өтеді.",
-                "ұбт, ент, тест, мүмкіндік, мамыр, шілде, тапсыру",
+                "ұбт, ент, тест",
             ),
             (
                 "Грант",
                 "Мемлекеттік грантқа түсу үшін қандай балл қажет?",
-                "Конкурсқа қатысу үшін шекті балдан жоғары жинау керек (жалпы бағыттарға әдетте кемінде 65 балл, педагогикалық және кейбір бағыттарға 70–75+ балл). Нақты өту балы жыл сайынғы конкурсқа байланысты өзгереді.",
-                "грант, балл, шекті, конкурс, тегін, түсу",
-            ),
-            (
-                "Мамандық",
-                "Бейіндік пәндерді қалай дұрыс таңдау керек?",
-                "Қызығатын салаңызды анықтаңыз: IT/инженерия (Математика + Физика/Информатика), гуманитарлық/педагогика (Тарих, Әдебиет, Шет тілі), медицина (Биология + Химия). Таңдалған 2 пән мамандықтарға сәйкес болуы тиіс.",
-                "мамандық, бейіндік, пән, математика, физика, биология, тарих, ағылшын",
+                "Конкурсқа қатысу үшін шекті балдан жоғары жинау керек (жалпы бағыттарға әдетте кемінде 65 балл, педагогикалық және кейбір бағыттарға 70–75+ балл).",
+                "грант, балл, конкурс",
             ),
             (
                 "Құжаттар",
                 "ЖОО-ға құжат тапсыру үшін не қажет?",
-                "Жеке куәлік, 11-сынып аттестаты (түпнұсқа және көшірме), ҰБТ сертификаты, 3х4 фото (6–8 дана), 075/у медициналық анықтама, қажет болса квота/жеңілдік құжаттары.",
-                "құжат, аттестат, куәлік, сертификат, фото, анықтама, қабылдау",
-            ),
-            (
-                "Жатақхана",
-                "1-курс студенттеріне жатақхана беріле ме?",
-                "Иә, орын санына қарай бөлінеді. Әлеуметтік осал топтағы, жетім/ата-ана қамқорлығынсыз қалған, ерекше білім беру қажеттілігі бар және жоғары балл жинаған талапкерлерге басымдық беріледі.",
-                "жатақхана, тұру, орын, бөлме, студенттер үйі",
-            ),
-            (
-                "Стипендия",
-                "1-курста стипендия қалай тағайындалады?",
-                "Мемлекеттік грантпен оқитын және емтихандарды сәтті тапсырған студенттерге ай сайын мемлекеттік стипендия төленеді. Педагогикалық бағыттарда стипендия мөлшері жоғарырақ болады.",
-                "стипендия, ақша, төлем, грант, сессия",
-            ),
-            (
-                "Оқу ақысы",
-                "Грантқа түспесе, оқу ақысын бөліп төлеуге бола ма?",
-                "Көптеген ЖОО-лар келісімшарт бойынша оқу ақысын семестр немесе ай сайын бөліп төлеуді қарастырады. Сондай-ақ жоғары балл немесе жетістіктер үшін жеңілдіктер болуы мүмкін.",
-                "ақылы, төлем, бөліп төлеу, жеңілдік, баға, оқу ақысы",
-            ),
-            (
-                "Квота",
-                "Ауылдық квотаның артықшылығы қандай?",
-                "Ауыл мектебін бітірген түлектерге белгіленген мамандықтар бойынша бөлек квота қарастырылады, бұл кейбір жағдайларда өту балының төменірек болуына мүмкіндік береді.",
-                "ауыл, квота, мектеп, жеңілдік",
+                "Жеке куәлік, 11-сынып аттестаты, ҰБТ сертификаты, 3х4 фото (6–8 дана), 075/у медициналық анықтама, қажет болса квота құжаттары.",
+                "құжат, аттестат, сертификат",
             ),
         ]
         for category, question, answer, keywords in samples:
@@ -122,7 +104,7 @@ def verify_admin(db: sqlite3.Connection, username: str, password: str) -> bool:
 
 
 def add_faq(db: sqlite3.Connection, category: str, question: str, answer: str, keywords: str) -> int:
-    """Білім базасына жаңа сұрақ-жауап қосады."""
+    """FAQ бетіне жаңа сұрақ-жауап қосады."""
     category = (category or "").strip()
     question = (question or "").strip()
     answer = (answer or "").strip()
@@ -151,7 +133,7 @@ def delete_faq(db: sqlite3.Connection, faq_id: int) -> None:
 
 
 def list_faqs(db: sqlite3.Connection, search_query: str = "") -> list[sqlite3.Row]:
-    """Барлық сұрақтарды қайтарады немесе іздеу сөзі бойынша сүзеді."""
+    """FAQ беті үшін сұрақтар тізімін қайтарады."""
     q = (search_query or "").strip()
     if not q:
         return db.execute("SELECT * FROM faq ORDER BY category, id").fetchall()
@@ -164,57 +146,47 @@ def list_faqs(db: sqlite3.Connection, search_query: str = "") -> list[sqlite3.Ro
     ).fetchall()
 
 
-def _normalize_tokens(text: str) -> set[str]:
-    """Сөздерді бөліп, қарапайым жалғаулардан ажыратады."""
-    cleaned = "".join(ch.lower() if ch.isalnum() or ch.isspace() else " " for ch in (text or ""))
-    suffixes = (
-        "лары", "лері", "тары", "тері", "дары", "дері",
-        "ның", "нің", "дың", "дің", "тың", "тің",
-        "дан", "ден", "тан", "тен", "нан", "нен",
-        "ға", "ге", "қа", "ке", "а", "е", "ы", "і", "у",
-    )
-    tokens: set[str] = set()
-    for word in cleaned.split():
-        if len(word) < 2:
-            continue
-        token = word
-        for suf in suffixes:
-            if len(token) - len(suf) >= 3 and token.endswith(suf):
-                token = token[: -len(suf)]
-                break
-        tokens.add(token)
-    return tokens
+def _get_gemini_client():
+    api_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if not api_key:
+        return None
+    return genai.Client(api_key=api_key)
+
+
+def ask_gemini(question: str) -> str:
+    """Сұрақты тікелей Google Gemini API-ға жіберіп, ИИ жауабын алады."""
+    clean_q = (question or "").strip()
+    if not clean_q:
+        return "Сұрағыңызды жазыңыз."
+
+    client = _get_gemini_client()
+    if client is None:
+        return "AI кілті (GEMINI_API_KEY) бапталмаған. Render баптауларын тексеріңіз."
+
+    try:
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=clean_q,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_PROMPT,
+                temperature=0.4,
+            ),
+        )
+        return (response.text or "").strip() or "Жауап алу мүмкін болмады."
+    except Exception as exc:
+        logger.exception("Gemini API қатесі: %s", exc)
+        return "Қазір жасанды интеллект сервисіне қосылу мүмкін болмай тұр. Кейінірек қайталап көріңіз."
 
 
 def ask_bot(db: sqlite3.Connection, applicant_name: str, user_query: str) -> dict:
-    """Үміткер сұрағына жауап табады және журналға сақтайды."""
+    """Үміткер сұрағына тікелей ИИ арқылы жауап береді және журналға сақтайды."""
     applicant_name = (applicant_name or "").strip() or "Үміткер"
     user_query = (user_query or "").strip()
     if not user_query:
         raise ChatbotError("Сұрақ мәтінін жазыңыз.")
 
-    query_tokens = _normalize_tokens(user_query)
-    faqs = db.execute("SELECT * FROM faq").fetchall()
-
-    best_faq = None
-    best_score = 0
-
-    for item in faqs:
-        target_tokens = _normalize_tokens(f"{item['question']} {item['keywords']} {item['category']}")
-        score = len(query_tokens & target_tokens)
-        if score > best_score:
-            best_score = score
-            best_faq = item
-
-    if best_faq and best_score > 0:
-        bot_response = best_faq["answer"]
-        matched_id = best_faq["id"]
-    else:
-        bot_response = (
-            "Кешіріңіз, бұл сұрақ бойынша білім базасында нақты жауап табылмады. "
-            "Қабылдау комиссиясының байланыс орталығына хабарласыңыз."
-        )
-        matched_id = None
+    bot_response = ask_gemini(user_query)
+    matched_id = None
 
     created_at = datetime.now().strftime("%Y-%m-%d %H:%M")
     db.execute(
@@ -302,40 +274,3 @@ def restore_backup_json(db: sqlite3.Connection, raw_json: str) -> dict:
         raise ChatbotError(f"Қалпына келтіру қатесі: {exc}")
 
     return {"restored_faq": len(data["faq"]), "restored_logs": len(data["chat_logs"])}
-import os
-from google import genai
-from google.genai import types
-
-SYSTEM_PROMPT = (
-    "Сен 11-сынып түлектері мен ЖОО-ға түсуші үміткерлерге көмектесетін ақылды көмекшісің. "
-    "ҰБТ, грант, мамандық таңдау, құжат тапсыру және оқуға түсу туралы сұрақтарға "
-    "қазақ тілінде нақты, сыпайы және құрылымды жауап бер."
-)
-
-def _get_gemini_client():
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        return None
-    return genai.Client(api_key=api_key)
-
-def ask_gemini(question: str) -> str:
-    clean_q = (question or "").strip()
-    if not clean_q:
-        return "Сұрағыңызды жазыңыз."
-
-    client = _get_gemini_client()
-    if client is None:
-        return "AI кілті (GEMINI_API_KEY) бапталмаған. Баптауларды тексеріңіз."
-
-    try:
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=clean_q,
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_PROMPT,
-                temperature=0.4,
-            ),
-        )
-        return (response.text or "").strip() or "Жауап табылмады."
-    except Exception:
-        return "Қазір жасанды интеллект сервисіне қосылу мүмкін болмай тұр. Кейінірек қайталап көріңіз."
