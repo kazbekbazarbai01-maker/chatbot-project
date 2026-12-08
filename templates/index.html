@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="kk" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Talapker AI Dark — 11-сынып түлектеріне арналған көмекші</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark-1: #090d16;
+            --bg-dark-2: #111827;
+            --panel-bg: #131b2e;
+            --panel-header: #182238;
+            --border-dark: rgba(148, 163, 184, 0.16);
+            --accent-1: #6366f1;
+            --accent-2: #06b6d4;
+            --text-main: #f1f5f9;
+            --text-sub: #94a3b8;
+        }
+
+        body {
+            background: radial-gradient(circle at top left, #172554 0%, var(--bg-dark-1) 45%, #05080f 100%);
+            min-height: 100vh;
+            color: var(--text-main);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        }
+
+        .top-bar {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-dark);
+        }
+
+        .brand-badge {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 1.05rem;
+            box-shadow: 0 0 18px rgba(99, 102, 241, 0.45);
+        }
+
+        .dark-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-dark);
+            border-radius: 18px;
+            box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45);
+            height: calc(100vh - 115px);
+            min-height: 520px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .dark-card-header {
+            padding: 15px 18px;
+            background: var(--panel-header);
+            border-bottom: 1px solid var(--border-dark);
+            font-weight: 700;
+            font-size: 0.96rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .dark-card-body {
+            padding: 16px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .dark-card-body::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .dark-card-body::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.25);
+            border-radius: 999px;
+        }
+
+        .dark-card-footer {
+            padding: 13px 16px;
+            background: var(--panel-header);
+            border-top: 1px solid var(--border-dark);
+        }
+
+        .form-control {
+            background-color: #0b1120;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            color: var(--text-main);
+            border-radius: 10px;
+            padding: 9px 12px;
+        }
+
+        .form-control:focus {
+            background-color: #0d1528;
+            border-color: var(--accent-1);
+            color: var(--text-main);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22);
+        }
+
+        .form-control::placeholder {
+            color: #64748b;
+        }
+
+        .btn-glow {
+            background: linear-gradient(135deg, var(--accent-1), #4f46e5);
+            border: none;
+            color: #fff;
+            border-radius: 10px;
+            font-weight: 600;
+            padding: 9px 14px;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .btn-glow:hover {
+            color: #fff;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.4);
+        }
+
+        .bubble-user {
+            background: linear-gradient(135deg, #4f46e5, #0284c7);
+            color: #fff;
+            border-radius: 16px 16px 4px 16px;
+            padding: 10px 14px;
+            max-width: 82%;
+            margin-left: auto;
+            box-shadow: 0 6px 16px rgba(2, 132, 199, 0.25);
+        }
+
+        .bubble-bot {
+            background: #1a243b;
+            color: var(--text-main);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            border-radius: 16px 16px 16px 4px;
+            padding: 11px 14px;
+            max-width: 88%;
+        }
+
+        .bot-label {
+            color: #38bdf8;
+            font-size: 0.78rem;
+            font-weight: 700;
+            margin-bottom: 3px;
+        }
+
+        .faq-item-dark {
+            background: #182238 !important;
+            border: 1px solid rgba(148, 163, 184, 0.16) !important;
+            border-radius: 12px !important;
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+
+        .accordion-button {
+            background-color: #182238 !important;
+            color: var(--text-main) !important;
+            box-shadow: none !important;
+        }
+
+        .accordion-button:not(.collapsed) {
+            background-color: rgba(99, 102, 241, 0.18) !important;
+            color: #a5b4fc !important;
+        }
+
+        .accordion-body {
+            background-color: #0f172a !important;
+            color: #cbd5e1 !important;
+            border-top: 1px solid rgba(148, 163, 184, 0.14);
+        }
+
+        .active-profile-box {
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            border-radius: 12px;
+            padding: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar top-bar mb-3 py-2">
+    <div class="container-fluid px-4">
+        <div class="d-flex align-items-center gap-2">
+            <span class="brand-badge">11</span>
+            <div>
+                <div class="fw-bold lh-1">Талапкер Көмекшісі <span class="text-info">Dark</span></div>
+                <small class="text-secondary">11-сынып түлектеріне арналған ЖОО, ҰБТ және грант порталы</small>
+            </div>
+        </div>
+        {% if is_admin %}
+            <a href="{{ url_for('admin') }}" class="btn btn-warning btn-sm rounded-3 px-3 fw-semibold text-dark">Әкімші панелі</a>
+        {% endif %}
+    </div>
+</nav>
+
+<div class="container-fluid px-4 pb-3">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="alert alert-{{ category }} rounded-3 py-2 mb-3">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <div class="row g-3">
+        <!-- 1-ОКНО: КІРУ -->
+        <div class="col-xl-3 col-lg-4">
+            <div class="dark-card">
+                <div class="dark-card-header">
+                    <span>1. Кіру</span>
+                    <span class="badge rounded-pill bg-secondary-subtle text-light">Аккаунт</span>
+                </div>
+                <div class="dark-card-body">
+                    {% if applicant_name or is_admin %}
+                        <div class="active-profile-box mb-3">
+                            <div class="small text-success fw-semibold">Жүйеде белсенді</div>
+                            <div class="fw-bold fs-6 mt-1">
+                                {{ "Әкімші (admin)" if is_admin else applicant_name }}
+                            </div>
+                        </div>
+                        <form method="post" action="{{ url_for('logout') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline-danger w-100 rounded-3 fw-semibold">Шығу</button>
+                        </form>
+                    {% else %}
+                        <div class="mb-4">
+                            <div class="fw-semibold mb-2 text-info">Үміткер ретінде кіру</div>
+                            <form method="post" action="{{ url_for('login') }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="role" value="applicant">
+                                <input type="text" name="applicant_name" class="form-control mb-2" placeholder="Аты-жөніңізді жазыңыз" required>
+                                <button type="submit" class="btn btn-glow w-100">Кіру</button>
+                            </form>
+                        </div>
+
+                        <hr class="border-secondary opacity-25 my-3">
+
+                        <div>
+                            <div class="fw-semibold mb-2 text-secondary small text-uppercase">Әкімші кіруі</div>
+                            <form method="post" action="{{ url_for('login') }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="role" value="admin">
+                                <input type="text" name="username" class="form-control form-control-sm mb-2" placeholder="Логин (admin)" required>
+                                <input type="password" name="password" class="form-control form-control-sm mb-2" placeholder="Құпия сөз (admin123)" required>
+                                <button type="submit" class="btn btn-outline-info btn-sm w-100 rounded-3 fw-semibold">Әкімші панеліне кіру</button>
+                            </form>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 2-ОКНО: ЧАТБОТ -->
+        <div class="col-xl-5 col-lg-8">
+            <div class="dark-card">
+                <div class="dark-card-header">
+                    <span>2. Чатбот</span>
+                    <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle">Онлайн</span>
+                </div>
+                <div class="dark-card-body" id="chatHistory">
+                    <div class="bubble-bot mb-3">
+                        <div class="bot-label">Чатбот-көмекші</div>
+                        Сәлем{{ ", " + applicant_name if applicant_name else "" }}! 11-сыныптан кейін ЖОО-ға түсу, ҰБТ, грант, құжаттар немесе жатақхана туралы сұрағыңызды қойыңыз.
+                    </div>
+
+                    {% for item in logs|reverse %}
+                        <div class="mb-3">
+                            <div class="small text-secondary text-end mb-1" style="font-size: 0.75rem;">
+                                {{ item.applicant_name }} • {{ item.created_at }}
+                            </div>
+                            <div class="bubble-user mb-2">{{ item.user_query }}</div>
+                            <div class="bubble-bot">
+                                <div class="bot-label">Чатбот-көмекші</div>
+                                {{ item.bot_response }}
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+                <div class="dark-card-footer">
+                    <form method="post" action="{{ url_for('ask') }}" id="askForm">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="d-flex gap-2">
+                            <input type="text" name="user_query" id="queryInput" class="form-control" placeholder="Сұрағыңызды жазыңыз..." required>
+                            <button type="submit" class="btn btn-glow px-4 text-nowrap">Жіберу</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3-ОКНО: ЖИІ ҚОЙЫЛАТЫН СҰРАҚТАР -->
+        <div class="col-xl-4 col-lg-12">
+            <div class="dark-card">
+                <div class="dark-card-header">
+                    <span>3. Жиі қойылатын сұрақтар</span>
+                    <span class="badge rounded-pill bg-info-subtle text-info">{{ faqs|length }}</span>
+                </div>
+                <div class="dark-card-body">
+                    <form method="get" action="{{ url_for('index') }}" class="mb-3">
+                        <div class="d-flex gap-2">
+                            <input type="text" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="Кілт сөзбен іздеу...">
+                            <button type="submit" class="btn btn-glow btn-sm px-3">Іздеу</button>
+                            {% if search_query %}
+                                <a href="{{ url_for('index') }}" class="btn btn-outline-secondary btn-sm rounded-3">✕</a>
+                            {% endif %}
+                        </div>
+                    </form>
+
+                    <div class="accordion" id="faqList">
+                        {% for faq in faqs %}
+                            <div class="accordion-item faq-item-dark">
+                                <h2 class="accordion-header">
+                                    <button class="accordion-button collapsed py-2 px-3 small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ faq.id }}">
+                                        <div>
+                                            <span class="badge bg-dark text-info border border-info-subtle me-1">{{ faq.category }}</span>
+                                            <span>{{ faq.question }}</span>
+                                        </div>
+                                    </button>
+                                </h2>
+                                <div id="collapse{{ faq.id }}" class="accordion-collapse collapse" data-bs-parent="#faqList">
+                                    <div class="accordion-body small">
+                                        <p class="mb-2">{{ faq.answer }}</p>
+                                        <button type="button" class="btn btn-sm btn-outline-info rounded-3" onclick="sendToBot('{{ faq.question|e }}')">
+                                            Чатқа жіберу
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        {% else %}
+                            <div class="text-center text-secondary small py-4">Сұраныс бойынша жазба табылмады.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const chatHistory = document.getElementById("chatHistory");
+    if (chatHistory) {
+        chatHistory.scrollTop = chatHistory.scrollHeight;
+    }
+    function sendToBot(text) {
+        document.getElementById("queryInput").value = text;
+        document.getElementById("askForm").submit();
+    }
+</script>
+</body>
+</html>

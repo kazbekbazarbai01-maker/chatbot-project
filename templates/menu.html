@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="kk" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Бөлімді таңдау</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: radial-gradient(circle at top, #172554 0%, #090d16 55%, #05080f 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .choice-box {
+            background: #131b2e;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 22px;
+            padding: 36px 28px;
+            text-align: center;
+            text-decoration: none;
+            color: #f1f5f9;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 280px;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .choice-box:hover {
+            transform: translateY(-5px);
+            border-color: #6366f1;
+            box-shadow: 0 18px 36px rgba(79, 70, 229, 0.28);
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar bg-dark border-bottom border-secondary border-opacity-25 px-4">
+    <span class="navbar-brand fw-bold">
+        {{ "Әкімші (admin)" if is_admin else applicant_name }}
+    </span>
+    <div class="d-flex gap-2">
+        {% if is_admin %}
+            <a href="{{ url_for('admin') }}" class="btn btn-warning btn-sm text-dark fw-semibold">Әкімші панелі</a>
+        {% endif %}
+        <form method="post" action="{{ url_for('logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-danger btn-sm">Шығу</button>
+        </form>
+    </div>
+</nav>
+
+<div class="container my-auto py-5">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="alert alert-{{ category }} rounded-3 py-2 mb-4">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <div class="row g-4 justify-content-center">
+        <!-- 1-ОКНО -->
+        <div class="col-md-5">
+            <a href="{{ url_for('chat') }}" class="choice-box">
+                <div class="display-5 mb-3">🤖</div>
+                <h3 class="fw-bold mb-2">Көмекші чатбот</h3>
+                <p class="text-secondary mb-0">ЖОО-ға түсу, ҰБТ, грант, құжаттар және жатақхана бойынша сұрақ қойып, жауап алу</p>
+            </a>
+        </div>
+
+        <!-- 2-ОКНО -->
+        <div class="col-md-5">
+            <a href="{{ url_for('faq') }}" class="choice-box">
+                <div class="display-5 mb-3">📚</div>
+                <h3 class="fw-bold mb-2">Жиі қойылатын сұрақтар</h3>
+                <p class="text-secondary mb-0">Дайын сұрақ-жауаптар базасынан іздеу және тақырыптар бойынша қарау</p>
+            </a>
+        </div>
+    </div>
+</div>
+</body>
+</html>
