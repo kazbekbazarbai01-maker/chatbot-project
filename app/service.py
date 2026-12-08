@@ -39,7 +39,9 @@ CREATE TABLE IF NOT EXISTS admins (
 SYSTEM_PROMPT = (
     "Сен 11-сынып түлектері мен ЖОО-ға түсуші үміткерлерге көмектесетін ақылды ИИ көмекшісің. "
     "ҰБТ (ЕНТ), мемлекеттік грант, мамандық таңдау, құжат тапсыру, жатақхана, стипендия және "
-    "ЖОО-ға оқуға түсу туралы барлық сұрақтарға қазақ тілінде нақты, түсінікті, сыпайы және құрылымды жауап бер."
+    "ЖОО-ға оқуға түсу туралы сұрақтарға қазақ тілінде ТІКЕЛЕЙ, ҚЫСҚА ӘРІ НҰСҚА жауап бер. "
+    "Артық кіріспе сөздер мен шұбалаңқы түсіндірмелер жазба. Жауапты 3–5 қысқа сөйлеммен "
+    "немесе қысқа тізіммен нақты фактілер түрінде бер."
 )
 
 MODELS_TO_TRY = (
@@ -160,7 +162,7 @@ def _get_gemini_client():
 
 
 def ask_gemini(question: str) -> str:
-    """Сұрақты тікелей Google Gemini API-ға жіберіп, ИИ жауабын алады."""
+    """Сұрақты тікелей Google Gemini API-ға жіберіп, қысқа әрі нұсқа ИИ жауабын алады."""
     clean_q = (question or "").strip()
     if not clean_q:
         return "Сұрағыңызды жазыңыз."
@@ -177,7 +179,8 @@ def ask_gemini(question: str) -> str:
                     contents=clean_q,
                     config=types.GenerateContentConfig(
                         system_instruction=SYSTEM_PROMPT,
-                        temperature=0.4,
+                        temperature=0.2,
+                        max_output_tokens=220,
                     ),
                 )
                 text = (response.text or "").strip()
@@ -192,28 +195,20 @@ def ask_gemini(question: str) -> str:
 
 
 def ask_bot(db: sqlite3.Connection, applicant_name: str, user_query: str) -> dict:
-    """Үміткер сұрағына тікелей ИИ арқылы жауап береді және журналға сақтайды."""
+    """Үміткер сұрағына тікелей ИИ арқылы жауап береді, бірақ журналға сақтамайды."""
     applicant_name = (applicant_name or "").strip() or "Үміткер"
     user_query = (user_query or "").strip()
     if not user_query:
         raise ChatbotError("Сұрақ мәтінін жазыңыз.")
 
     bot_response = ask_gemini(user_query)
-    matched_id = None
-
     created_at = datetime.now().strftime("%Y-%m-%d %H:%M")
-    db.execute(
-        """INSERT INTO chat_logs (applicant_name, user_query, bot_response, matched_faq_id, created_at)
-           VALUES (?, ?, ?, ?, ?)""",
-        (applicant_name, user_query, bot_response, matched_id, created_at),
-    )
-    db.commit()
 
     return {
         "applicant_name": applicant_name,
         "user_query": user_query,
         "bot_response": bot_response,
-        "matched_faq_id": matched_id,
+        "matched_faq_id": None,
         "created_at": created_at,
     }
 
