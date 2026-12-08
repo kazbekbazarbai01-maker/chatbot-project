@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import sqlite3
+import time
 from datetime import datetime
 from google import genai
 from google.genai import types
@@ -44,8 +45,6 @@ SYSTEM_PROMPT = (
 MODELS_TO_TRY = (
     "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
 )
 
 
@@ -170,27 +169,26 @@ def ask_gemini(question: str) -> str:
     if client is None:
         return "AI кілті (GEMINI_API_KEY) бапталмаған. Render баптауларын тексеріңіз."
 
-    errors: list[str] = []
-    for model_name in MODELS_TO_TRY:
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=clean_q,
-                config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT,
-                    temperature=0.4,
-                ),
-            )
-            text = (response.text or "").strip()
-            if text:
-                return text
-        except Exception as exc:
-            logger.warning("Модель %s қате қайтарды: %s", model_name, exc)
-            errors.append(f"{model_name}: {exc}")
+    for attempt in range(2):
+        for model_name in MODELS_TO_TRY:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=clean_q,
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_PROMPT,
+                        temperature=0.4,
+                    ),
+                )
+                text = (response.text or "").strip()
+                if text:
+                    return text
+            except Exception as exc:
+                logger.warning("Модель %s (әрекет %d) қате қайтарды: %s", model_name, attempt + 1, exc)
+        if attempt == 0:
+            time.sleep(1.5)
 
-    joined_errors = " | ".join(errors) if errors else "Белгісіз қате"
-    logger.exception("Gemini API барлық модельде қате қайтарды: %s", joined_errors)
-    return f"Gemini қатесі: {joined_errors}"
+    return "Қазір Gemini серверлерінде уақытша жүктеме жоғары. 10–15 секундтан кейін сұрақты қайта жіберіп көріңіз."
 
 
 def ask_bot(db: sqlite3.Connection, applicant_name: str, user_query: str) -> dict:
