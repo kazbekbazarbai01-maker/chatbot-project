@@ -16,6 +16,15 @@ from app import service
 
 csrf = CSRFProtect()
 
+WELCOME_TEXT = "Сәлем, үміткер! Маған кез келген сұрағыңды қой."
+
+
+def _default_greeting(applicant_name: str) -> str:
+    name = (applicant_name or "").strip()
+    if name:
+        return f"Сәлем, {name}! Маған кез келген сұрағыңды қой."
+    return WELCOME_TEXT
+
 
 def create_app(config: dict | None = None) -> Flask:
     app = Flask(__name__, template_folder="../templates", instance_relative_config=True)
@@ -67,6 +76,7 @@ def create_app(config: dict | None = None) -> Flask:
             password = request.form.get("password", "")
             if service.verify_admin(db, username, password):
                 session["is_admin"] = True
+                session.pop("chat_messages", None)
                 flash("Әкімші ретінде кірдіңіз.", "success")
                 return redirect(url_for("menu"))
             flash("Логин немесе құпия сөз қате.", "danger")
@@ -78,6 +88,7 @@ def create_app(config: dict | None = None) -> Flask:
             return redirect(url_for("index"))
 
         session["applicant_name"] = name
+        session.pop("chat_messages", None)
         flash(f"Қош келдіңіз, {name}!", "success")
         return redirect(url_for("menu"))
 
@@ -85,6 +96,7 @@ def create_app(config: dict | None = None) -> Flask:
     def logout():
         session.pop("applicant_name", None)
         session.pop("is_admin", None)
+        session.pop("chat_messages", None)
         flash("Жүйеден шықтыңыз.", "info")
         return redirect(url_for("index"))
 
@@ -102,12 +114,26 @@ def create_app(config: dict | None = None) -> Flask:
     @app.get("/chat")
     @login_required
     def chat():
-        db = get_db()
-        logs = service.list_chat_logs(db, limit=30)
+        applicant_name = session.get("applicant_name", "")
+        greeting = _default_greeting(applicant_name)
+        chat_messages = session.get("chat_messages")
+        if not chat_messages:
+            chat_messages = [
+                {
+                    "applicant_name": "Чатбот",
+                    "user_query": "",
+                    "bot_response": greeting,
+                    "created_at": "",
+                    "is_greeting": True,
+                }
+            ]
+            session["chat_messages"] = chat_messages
+
         return render_template(
             "chat.html",
-            logs=logs,
-            applicant_name=session.get("applicant_name", ""),
+            logs=chat_messages,
+            greeting=greeting,
+            applicant_name=applicant_name,
             is_admin=bool(session.get("is_admin")),
         )
 
@@ -116,10 +142,34 @@ def create_app(config: dict | None = None) -> Flask:
     def ask():
         db = get_db()
         applicant = session.get("applicant_name") or ("Әкімші" if session.get("is_admin") else "Үміткер")
+        user_query = (request.form.get("user_query") or "").strip()
+
+        chat_messages = session.get("chat_messages") or [
+            {
+                "applicant_name": "Чатбот",
+                "user_query": "",
+                "bot_response": _default_greeting(session.get("applicant_name", "")),
+                "created_at": "",
+                "is_greeting": True,
+            }
+        ]
+
         try:
-            service.ask_bot(db, applicant, request.form.get("user_query", ""))
+            result = service.ask_bot(db, applicant, user_query)
+            chat_messages.append(
+                {
+                    "applicant_name": result["applicant_name"],
+                    "user_query": result["user_query"],
+                    "bot_response": result["bot_response"],
+                    "created_at": result["created_at"],
+                    "is_greeting": False,
+                }
+            )
+            session["chat_messages"] = chat_messages
+            session.modified = True
         except service.ChatbotError as err:
             flash(f"Қате: {err}", "danger")
+
         return redirect(url_for("chat"))
 
     # 3Б-КӨРІНІС: БӨЛЕК ЖИІ ҚОЙЫЛАТЫН СҰРАҚТАР БЕТІ

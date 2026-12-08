@@ -61,17 +61,21 @@
         <div class="chat-body" id="chatBox">
             <div class="msg-bot mb-3">
                 <div class="small fw-bold text-info mb-1">Чатбот</div>
-                Сәлем{{ ", " + applicant_name if applicant_name else "" }}! ЖОО-ға түсу, ҰБТ, грант, құжаттар немесе жатақхана туралы сұрағыңызды жазыңыз.
+                Салам, үміткер! Маған кез келген сұрағыңды қой.
             </div>
-            {% for item in logs|reverse %}
-                <div class="mb-3">
-                    <div class="small text-secondary text-end mb-1">{{ item.applicant_name }} • {{ item.created_at }}</div>
-                    <div class="msg-user mb-2">{{ item.user_query }}</div>
-                    <div class="msg-bot">
-                        <div class="small fw-bold text-info mb-1">Чатбот</div>
-                        {{ item.bot_response }}
+            {% for item in logs %}
+                {% if not item.is_greeting %}
+                    <div class="mb-3">
+                        <div class="small text-secondary text-end mb-1">
+                            {{ item.applicant_name }}{% if item.created_at %} • {{ item.created_at }}{% endif %}
+                        </div>
+                        <div class="msg-user mb-2">{{ item.user_query }}</div>
+                        <div class="msg-bot">
+                            <div class="small fw-bold text-info mb-1">Чатбот</div>
+                            {{ item.bot_response }}
+                        </div>
                     </div>
-                </div>
+                {% endif %}
             {% endfor %}
         </div>
         <div class="p-3 bg-dark border-top border-secondary border-opacity-25">
