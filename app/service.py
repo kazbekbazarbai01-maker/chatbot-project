@@ -41,6 +41,12 @@ SYSTEM_PROMPT = (
     "ЖОО-ға оқуға түсу туралы барлық сұрақтарға қазақ тілінде нақты, түсінікті, сыпайы және құрылымды жауап бер."
 )
 
+MODELS_TO_TRY = (
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-1.5-flash",
+)
+
 
 class ChatbotError(Exception):
     """Бизнес-логика немесе енгізілген деректер қателігі."""
@@ -163,19 +169,26 @@ def ask_gemini(question: str) -> str:
     if client is None:
         return "AI кілті (GEMINI_API_KEY) бапталмаған. Render баптауларын тексеріңіз."
 
-    try:
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=clean_q,
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_PROMPT,
-                temperature=0.4,
-            ),
-        )
-        return (response.text or "").strip() or "Жауап алу мүмкін болмады."
-    except Exception as exc:
-        logger.exception("Gemini API қатесі: %s", exc)
-        return "Қазір жасанды интеллект сервисіне қосылу мүмкін болмай тұр. Кейінірек қайталап көріңіз."
+    last_error = None
+    for model_name in MODELS_TO_TRY:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=clean_q,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_PROMPT,
+                    temperature=0.4,
+                ),
+            )
+            text = (response.text or "").strip()
+            if text:
+                return text
+        except Exception as exc:
+            last_error = exc
+            logger.warning("Модель %s қате қайтарды: %s", model_name, exc)
+
+    logger.exception("Gemini API барлық модельде қате қайтарды: %s", last_error)
+    return f"Gemini қатесі: {last_error}"
 
 
 def ask_bot(db: sqlite3.Connection, applicant_name: str, user_query: str) -> dict:
