@@ -17,6 +17,8 @@ from app import service
 csrf = CSRFProtect()
 
 WELCOME_TEXT = "Сәлем, үміткер! Маған кез келген сұрағыңды қой."
+MAX_SAVED_TURNS = 2
+MAX_RESPONSE_CHARS = 1600
 
 
 def _default_greeting(applicant_name: str) -> str:
@@ -24,6 +26,16 @@ def _default_greeting(applicant_name: str) -> str:
     if name:
         return f"Сәлем, {name}! Маған кез келген сұрағыңды қой."
     return WELCOME_TEXT
+
+
+def _greeting_item(applicant_name: str) -> dict:
+    return {
+        "applicant_name": "Чатбот",
+        "user_query": "",
+        "bot_response": _default_greeting(applicant_name),
+        "created_at": "",
+        "is_greeting": True,
+    }
 
 
 def create_app(config: dict | None = None) -> Flask:
@@ -118,15 +130,7 @@ def create_app(config: dict | None = None) -> Flask:
         greeting = _default_greeting(applicant_name)
         chat_messages = session.get("chat_messages")
         if not chat_messages:
-            chat_messages = [
-                {
-                    "applicant_name": "Чатбот",
-                    "user_query": "",
-                    "bot_response": greeting,
-                    "created_at": "",
-                    "is_greeting": True,
-                }
-            ]
+            chat_messages = [_greeting_item(applicant_name)]
             session["chat_messages"] = chat_messages
 
         return render_template(
@@ -141,34 +145,42 @@ def create_app(config: dict | None = None) -> Flask:
     @login_required
     def ask():
         db = get_db()
-        applicant = session.get("applicant_name") or ("Әкімші" if session.get("is_admin") else "Үміткер")
+        applicant_name = session.get("applicant_name", "")
+        applicant = applicant_name or ("Әкімші" if session.get("is_admin") else "Үміткер")
         user_query = (request.form.get("user_query") or "").strip()
 
-        chat_messages = session.get("chat_messages") or [
-            {
-                "applicant_name": "Чатбот",
-                "user_query": "",
-                "bot_response": _default_greeting(session.get("applicant_name", "")),
-                "created_at": "",
-                "is_greeting": True,
-            }
+        if not user_query:
+            flash("Сұрақ мәтінін жазыңыз.", "warning")
+            return redirect(url_for("chat"))
+
+        existing_turns = [
+            m for m in (session.get("chat_messages") or []) if not m.get("is_greeting")
         ]
 
         try:
             result = service.ask_bot(db, applicant, user_query)
-            chat_messages.append(
+            bot_response = (result.get("bot_response") or "").strip()
+            if not bot_response:
+                bot_response = "Жауап алу мүмкін болмады. Сұрақты қайта жіберіп көріңіз."
+            elif len(bot_response) > MAX_RESPONSE_CHARS:
+                bot_response = bot_response[:MAX_RESPONSE_CHARS].rstrip() + "…"
+
+            existing_turns.append(
                 {
-                    "applicant_name": result["applicant_name"],
-                    "user_query": result["user_query"],
-                    "bot_response": result["bot_response"],
-                    "created_at": result["created_at"],
+                    "applicant_name": result.get("applicant_name", applicant),
+                    "user_query": result.get("user_query", user_query)[:400],
+                    "bot_response": bot_response,
+                    "created_at": result.get("created_at", ""),
                     "is_greeting": False,
                 }
             )
-            session["chat_messages"] = chat_messages
+            session["chat_messages"] = [_greeting_item(applicant_name)] + existing_turns[-MAX_SAVED_TURNS:]
             session.modified = True
         except service.ChatbotError as err:
             flash(f"Қате: {err}", "danger")
+        except Exception as err:
+            app.logger.exception("Сұрақ жіберу кезінде қате шықты: %s", err)
+            flash("Сұрақты өңдеу кезінде қате шықты. Қайталап көріңіз.", "danger")
 
         return redirect(url_for("chat"))
 
